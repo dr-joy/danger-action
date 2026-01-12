@@ -39,8 +39,10 @@ async function getOption(): Promise<Option> {
 }
 
 async function checkEnvironment() {
-    await io.which("ruby", true);
-    await io.which("bundle", true);
+    const rubyPath = await io.which("ruby", true);
+    const bundlePath = await io.which("bundle", true);
+    core.info(`Using Ruby: ${rubyPath}`);
+    core.info(`Using Bundle: ${bundlePath}`);
 }
 
 async function escapeGemfile(option: Option) {
@@ -60,21 +62,25 @@ async function escapeGemfile(option: Option) {
     await io.cp(option.pluginsFile, "Gemfile");
 }
 
-// async function installDanger(option: Option) {
-//     if (option.pluginsFile == null) {
-//         await exec.exec(`gem install danger --version "${option.dangerVersion}"`, undefined, { failOnStdErr: true });
-//     } else {
-//         if (option.installPath == null) {
-//             await exec.exec(`bundle install --jobs 4 --retry 3`, undefined, {
-//                 failOnStdErr: option.failOnStdErrWhenBundler,
-//             });
-//         } else {
-//             await exec.exec(`bundle install --path=${option.installPath} --jobs 4 --retry 3`, undefined, {
-//                 failOnStdErr: option.failOnStdErrWhenBundler,
-//             });
-//         }
-//     }
-// }
+async function installDanger(option: Option) {
+    const bundlePath = await io.which("bundle", true);
+    if (option.pluginsFile == null) {
+        await exec.exec(`gem install danger --version "${option.dangerVersion}"`, undefined, { failOnStdErr: true });
+    } else {
+        if (option.installPath == null) {
+            await exec.exec(`${bundlePath} install --jobs 4 --retry 3`, undefined, {
+                failOnStdErr: option.failOnStdErrWhenBundler,
+            });
+        } else {
+            await exec.exec(`${bundlePath} config set --local path ${option.installPath}`, undefined, {
+                failOnStdErr: option.failOnStdErrWhenBundler,
+            });
+            await exec.exec(`${bundlePath} install --jobs 4 --retry 3`, undefined, {
+                failOnStdErr: option.failOnStdErrWhenBundler,
+            });
+        }
+    }
+}
 
 // ignore:  {RubyPath}/gems/2.6.0/gems/git-1.5.0/lib/git/lib.rb:1029: warning: Insecure world writable dir {RubyBinPath} in PATH, mode 040777
 async function ignoreRubyWarning() {
@@ -87,8 +93,9 @@ async function runDanger(option: Option) {
             failOnStdErr: option.failOnStdErrWhenDanger,
         });
     } else {
+        const bundlePath = await io.which("bundle", true);
         await exec.exec(
-            `bundle exec danger --dangerfile=${option.dangerFile} --danger_id=${option.dangerId}`,
+            `${bundlePath} exec danger --dangerfile=${option.dangerFile} --danger_id=${option.dangerId}`,
             undefined,
             {
                 failOnStdErr: option.failOnStdErrWhenDanger,
@@ -111,7 +118,7 @@ async function run() {
         await checkEnvironment();
         const option = await getOption();
         await escapeGemfile(option);
-        // await installDanger(option);
+        await installDanger(option);
         await ignoreRubyWarning();
         await runDanger(option);
         await unescapeGemfile();

@@ -58,8 +58,10 @@ async function getOption() {
     };
 }
 async function checkEnvironment() {
-    await io.which("ruby", true);
-    await io.which("bundle", true);
+    const rubyPath = await io.which("ruby", true);
+    const bundlePath = await io.which("bundle", true);
+    core.info(`Using Ruby: ${rubyPath}`);
+    core.info(`Using Bundle: ${bundlePath}`);
 }
 async function escapeGemfile(option) {
     if (option.pluginsFile == null ||
@@ -76,20 +78,21 @@ async function escapeGemfile(option) {
     await io.cp(option.pluginsFile, "Gemfile");
 }
 async function installDanger(option) {
+    const bundlePath = await io.which("bundle", true);
     if (option.pluginsFile == null) {
         await exec.exec(`gem install danger --version "${option.dangerVersion}"`, undefined, { failOnStdErr: true });
     }
     else {
         if (option.installPath == null) {
-            await exec.exec(`/usr/local/lib/ruby/gems/3.1.0/bin/bundle install --jobs 4 --retry 3`, undefined, {
+            await exec.exec(`${bundlePath} install --jobs 4 --retry 3`, undefined, {
                 failOnStdErr: option.failOnStdErrWhenBundler,
             });
         }
         else {
-            await exec.exec(`/usr/local/lib/ruby/gems/3.1.0/bin/bundle config set --local path vendor/bundle`, undefined, {
+            await exec.exec(`${bundlePath} config set --local path ${option.installPath}`, undefined, {
                 failOnStdErr: option.failOnStdErrWhenBundler,
             });
-            await exec.exec(`/usr/local/lib/ruby/gems/3.1.0/bin/bundle install --jobs 4 --retry 3`, undefined, {
+            await exec.exec(`${bundlePath} install --jobs 4 --retry 3`, undefined, {
                 failOnStdErr: option.failOnStdErrWhenBundler,
             });
         }
@@ -106,7 +109,8 @@ async function runDanger(option) {
         });
     }
     else {
-        await exec.exec(`/usr/local/lib/ruby/gems/3.1.0/bin/bundle exec danger --dangerfile=${option.dangerFile} --danger_id=${option.dangerId}`, undefined, {
+        const bundlePath = await io.which("bundle", true);
+        await exec.exec(`${bundlePath} exec danger --dangerfile=${option.dangerFile} --danger_id=${option.dangerId}`, undefined, {
             failOnStdErr: option.failOnStdErrWhenDanger,
         });
     }
